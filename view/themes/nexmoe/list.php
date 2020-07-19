@@ -244,7 +244,139 @@ function file_ico($item){
 </div>
 <!-- <script src="https://cdn.jsdelivr.net/gh/xieqifei/OneindexN@v1.31/statics/js/nexmoe.js"></script> -->
 
-<script src="https://code.jquery.com/jquery-3.5.1.min.js" integrity="sha256-9/aliU8dGd2tb6OSsuzixeV4y/faTqgFtohetphbbj0=" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.5/dist/jquery.min.js" ></script>
 <script src="https://cdn.bootcdn.net/ajax/libs/clipboard.js/2.0.6/clipboard.min.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/xieqifei/StaticsResources@v1.0/oneindexn/themes/nexmoe/js/nexmoe.js"></script>
+<script>
+    function copy(){
+    document.cookie="copyitems="+JSON.stringify(check_val);
+    document.getElementById('copybtn').style.display="none";
+    document.getElementById('pastebtn').style.display="";
+    document.getElementById('cutbtn').style.display="none";
+}
+//点击剪切
+function cut(){
+    document.cookie="cutitems="+JSON.stringify(check_val);
+    document.getElementById('pastebtn').style.display="";
+    document.getElementById('cutbtn').style.display="none";
+    document.getElementById('copybtn').style.display="none";
+}
+//判断cookie是否有复制和粘贴
+var pastebtn = document.getElementById('pastebtn');
+if(!getCookie('cutitems')&&!getCookie('copyitems')){
+    pastebtn.style.display="none";
+}else{
+    pastebtn.style.display="";
+}
+//点击粘贴
+function paste(){
+    $('#pending').css('display',null);
+    if(getCookie('cutitems')){
+    	// var json_data = {cutitems:getCookie('cutitems'),url:window.location.href};
+    	var json_data = '{"cutitems":'+getCookie('cutitems')+',"url":"'+window.location.href+'"}';
+        var httpRequest = new XMLHttpRequest();
+            httpRequest.open('POST', '?/paste', true);
+            httpRequest.setRequestHeader("Content-type","application/json");//设置请求头 注：post方式必须设置请求头（在建立连接后设置请求头）
+            // var query=JSON.stringify(json_data);
+            httpRequest.send(json_data);
+            var itemsid=JSON.parse(getCookie('cutitems'));
+            httpRequest.onreadystatechange = function () {
+                if (httpRequest.readyState == 4 && httpRequest.status == 200) {
+                    var resp_json = JSON.parse(httpRequest.responseText);
+                    var resperror = 0;
+                    var errormsg ='';
+                    for(var i=0;i<resp_json.length;i++){
+                    	var item_json=JSON.parse(resp_json[i]);
+                    	if(item_json.id){
+                    		var $item_domstr = getListDom(item_json);
+                    		if($('#backtolast').length>0){
+			                    $('#backtolast').after($item_domstr);
+			                }else{
+			                     $('#indexsort').after($item_domstr);
+			                }
+                    	}
+                    	else if(item_json.error){
+                    		resperror = 1;
+                    		errormsg = item_json['error']['message'];
+                    	}
+                    }
+                    if(resperror==1){
+                    	alert('移动失败，错误代码：'+errormsg);
+                    }
+                    $('#pending').css('display','none');
+                    document.cookie = "cutitems=; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+                    document.getElementById('pastebtn').style.display='none';
+                    document.getElementById('cutbtn').style.display="";
+                    document.getElementById('copybtn').style.display="";    
+                }
+                if(httpRequest.status==502&&httpRequest.readyState==4){
+                	$('#pending').css('display','none');
+                	document.cookie = "cutitems=; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+                    document.getElementById('pastebtn').style.display='none';
+                    document.getElementById('cutbtn').style.display="";
+                    document.getElementById('copybtn').style.display=""; 
+                    alert('服务器无响应！');
+                }
+            };
+    }else if(getCookie('copyitems')){
+    	// var json_data = {cutitems:getCookie('cutitems'),url:window.location.href};
+    	var json_data = '{"copyitems":'+getCookie('copyitems')+',"url":"'+window.location.href+'"}';
+        var httpRequest = new XMLHttpRequest();
+            httpRequest.open('POST', '?/paste', true);
+            httpRequest.setRequestHeader("Content-type","application/json");
+            httpRequest.send(json_data);
+            var resperror=0;
+            var respsuccess=0
+            httpRequest.onreadystatechange = function () {
+                if (httpRequest.readyState == 4 && httpRequest.status == 200) {
+                    var resp = JSON.parse(httpRequest.responseText);
+                    for(var i=0;i<resp.length;i++){
+                    	var resp_data = resp[i];
+                    	if(resp_data.http_code!=202){
+                    		resperror++;
+                    	}else if(resp_data.http_code==202){
+                    		respsuccess++;
+                    	}
+                    }
+                    document.cookie = "copyitems=; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+                    document.getElementById('pastebtn').style.display='none';
+                    document.getElementById('cutbtn').style.display="";
+                    document.getElementById('copybtn').style.display="";
+                    $('#pending').css('display','none');
+                	alert('共'+respsuccess+'个文件复制成功,'+resperror+'个文件复制失败,大文件复制时间较长，请自行刷新页面！');
+                }else{
+                	//需要删除
+                	$('#pending').css('display','none');
+                    document.cookie = "copyitems=; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+                    document.getElementById('pastebtn').style.display='none';
+                    document.getElementById('cutbtn').style.display="";
+                    document.getElementById('copybtn').style.display="";  
+                }
+            };
+    }
+    
+}
+//获取cookie
+function getCookie(cname){
+    var name = cname + "=";
+    var ca = document.cookie.split(';');
+    for(var i=0; i<ca.length; i++) {
+        var c = ca[i].trim();
+        if (c.indexOf(name)==0) { 
+            return c.substring(name.length,c.length); 
+        }
+    }
+    return false;
+}
+//获取新的dom
+function getListDom(item){
+	var $domstr='';
+	var path=item.parentReference.path.replace("/drive/root:","?")+"/"+item.name;
+	if(item['folder']){
+		$domstr='<li class="mdui-list-item mdui-ripple filter" data-sort data-sort-name="'+item.name+'" data-sort-date="'+item.lastModifiedDateTime+'" data-sort-size="'+item.size+'" id="'+item.id+'"><label class="mdui-checkbox"><input type="checkbox" value="'+item.id+'" name="itemid" onclick="onClickHander()"><i class="mdui-checkbox-icon"></i></label><a href="'+path+'"><div class="mdui-col-xs-12 mdui-col-sm-7 mdui-text-truncate"><i class="mdui-icon material-icons">folder_open</i><span>'+item.name+'</span></div><div class="mdui-col-sm-3 mdui-text-right">'+item.lastModifiedDateTime.replace(/[a-zA-Z]/g,' ')+'</div><div class="mdui-col-sm-2 mdui-text-right">'+item.size+'</div></a></li>';
+	}else{
+		$domstr='<li class="mdui-list-item file mdui-ripple filter" data-sort data-sort-name="'+item.name+'" data-sort-date="'+item.lastModifiedDateTime+'" data-sort-size="'+item.size+'" id="'+path+'"><label class="mdui-checkbox"><input type="checkbox" value="'+item.id+'" name="itemid" onclick="onClickHander()"><i class="mdui-checkbox-icon"></i></label><a href="'+path+'" target="_blank"><div class="mdui-col-xs-12 mdui-col-sm-7 mdui-text-truncate"><i class="mdui-icon material-icons">insert_drive_file</i><span>'+item.name+'</span></div><div class="mdui-col-sm-3 mdui-text-right">'+item.lastModifiedDateTime.replace(/[a-zA-Z]/g,' ')+'</div><div class="mdui-col-sm-2 mdui-text-right">'+item.size+'</div></a></li>';
+	}
+	return $domstr;
+}
+</script>
 <?php view::end('content');?>
